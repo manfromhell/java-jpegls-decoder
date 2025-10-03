@@ -4,8 +4,6 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 
-// https://catfact.ninja/fact
-// 5 calls, write the longest fact
 @SpringBootApplication
 public class BootAppApplication {
 
