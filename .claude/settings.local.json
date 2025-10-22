@@ -47,7 +47,12 @@
       "Bash(./gradlew dependencies --configuration runtimeClasspath)",
       "Bash(./run-console.sh test-pattern.png test-pattern.jls)",
       "Bash(./run-console.sh --verbose test-pattern.png test-pattern-verbose.jls)",
-      "Bash(./run-console.sh test-input/ test-output/)"
+      "Bash(./run-console.sh test-input/ test-output/)",
+      "Bash(./gradlew processResources --quiet)",
+      "Bash(./gradlew bootJar --quiet)",
+      "Bash(java -cp \"build/libs/bootApp-0.0.1-SNAPSHOT.jar\" com.example.bootapp.jpegls.JPEGLSWriter --help)",
+      "Bash(./run-console.sh --verbose test-images/test001.pgm test-console-output.jls)",
+      "Bash(./run-console.sh --verbose --batch test-images/)"
     ],
     "deny": [],
     "ask": []

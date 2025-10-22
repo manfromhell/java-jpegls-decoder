@@ -92,3 +92,12 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
 }
+
+// Task to copy runtime dependencies for console application
+task copyDeps(type: Copy) {
+    from configurations.runtimeClasspath
+    into 'build/libs/deps'
+    doFirst {
+        println "Copying runtime dependencies to build/libs/deps/"
+    }
+}

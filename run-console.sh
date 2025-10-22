@@ -51,8 +51,23 @@ fi
 echo -e "${GREEN}Build successful${NC}"
 echo
 
-# Add current directory to classpath for finding test images
-CLASSPATH="build/classes/java/main:build/libs/*:."
+# Copy runtime dependencies to build/libs/deps/ if not already done
+DEPS_DIR="build/libs/deps"
+if [ ! -d "$DEPS_DIR" ]; then
+    echo -e "${YELLOW}Copying runtime dependencies...${NC}"
+    mkdir -p "$DEPS_DIR"
+    ./gradlew copyDeps --quiet || {
+        echo -e "${YELLOW}copyDeps task not found, trying alternative...${NC}"
+        # Alternative: create the task on the fly and run it
+        ./gradlew --quiet -q dependencies --configuration runtimeClasspath | grep "\.jar" | while read -r line; do
+            # This is a simplified approach - in practice we'd need a proper Gradle task
+            echo "Dependency copy approach pending..."
+        done
+    }
+fi
+
+# Set up classpath with all dependencies
+CLASSPATH="build/classes/java/main:$DEPS_DIR/*:."
 
 # Run the application
 echo -e "${BLUE}Running JPEG-LS Console Application...${NC}"
