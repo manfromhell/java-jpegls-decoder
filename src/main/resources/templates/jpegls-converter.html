@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JPEG-LS to PGM Converter</title>
+    <link rel="stylesheet" th:href="@{/css/converter.css}">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1><i class="fas fa-image"></i> JPEG-LS to PGM Converter</h1>
+            <p class="subtitle">Convert your JPEG-LS (.jls) files to PGM (Portable Gray Map) format</p>
+        </header>
+
+        <main class="main-content">
+            <!-- File Input Section -->
+            <div class="upload-section">
+                <h2><i class="fas fa-file-import"></i> Select JPEG-LS File</h2>
+
+                <!-- Input Method Selection -->
+                <div class="input-method-selection">
+                    <div class="method-tabs">
+                        <button type="button" class="method-tab active" id="uploadTab">
+                            <i class="fas fa-upload"></i> Upload File
+                        </button>
+                        <button type="button" class="method-tab" id="pathTab">
+                            <i class="fas fa-folder"></i> Local File Path
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Upload Method -->
+                <div class="input-method" id="uploadMethod">
+                    <div class="upload-area" id="uploadArea">
+                        <div class="upload-content">
+                            <i class="fas fa-cloud-upload-alt upload-icon"></i>
+                            <p class="upload-text">Drag and drop your .jls file here or click to browse</p>
+                            <input type="file" id="fileInput" accept=".jls" hidden>
+                            <button type="button" class="browse-btn" onclick="document.getElementById('fileInput').click()">
+                                <i class="fas fa-folder-open"></i> Browse Files
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="file-info" id="fileInfo" style="display: none;">
+                        <div class="file-details">
+                            <i class="fas fa-file-image"></i>
+                            <div class="file-text">
+                                <span class="file-name" id="fileName"></span>
+                                <span class="file-size" id="fileSize"></span>
+                            </div>
+                            <button type="button" class="remove-btn" id="removeFile">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Local Path Method -->
+                <div class="input-method" id="pathMethod" style="display: none;">
+                    <div class="path-input-area">
+                        <div class="path-input-group">
+                            <label for="localFilePath">Enter full path to your .jls file:</label>
+                            <input type="text" id="localFilePath" placeholder="e.g., /Users/username/Downloads/image.jls" class="input-field">
+                            <button type="button" class="validate-path-btn" id="validatePathBtn">
+                                <i class="fas fa-check"></i> Validate Path
+                            </button>
+                        </div>
+                        <div class="path-info">
+                            <small><i class="fas fa-info-circle"></i> Tip: You can drag a file from Finder/Explorer to get its full path</small>
+                        </div>
+                    </div>
+
+                    <div class="path-file-info" id="pathFileInfo" style="display: none;">
+                        <div class="file-details">
+                            <i class="fas fa-file-image"></i>
+                            <div class="file-text">
+                                <span class="file-name" id="pathFileName"></span>
+                                <span class="file-path" id="pathFilePath"></span>
+                            </div>
+                            <button type="button" class="remove-btn" id="removePathFile">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Conversion Controls -->
+            <div class="controls-section">
+                <h2><i class="fas fa-cogs"></i> Conversion Options</h2>
+
+                <div class="options">
+                    <div class="option-group">
+                        <label for="outputFileName">Output File Name (optional):</label>
+                        <input type="text" id="outputFileName" placeholder="Leave empty for auto-generated name" class="input-field">
+                    </div>
+                </div>
+
+                <div class="action-buttons">
+                    <button type="button" class="convert-btn" id="convertBtn" disabled>
+                        <i class="fas fa-play"></i>
+                        <span class="btn-text">Convert to PGM</span>
+                    </button>
+
+                    <button type="button" class="clear-btn" id="clearBtn">
+                        <i class="fas fa-trash"></i>
+                        Clear
+                    </button>
+                </div>
+            </div>
+
+            <!-- Progress Section -->
+            <div class="progress-section" id="progressSection" style="display: none;">
+                <h2><i class="fas fa-hourglass-half"></i> Converting...</h2>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <p class="progress-text" id="progressText">Uploading file...</p>
+            </div>
+
+            <!-- Results Section -->
+            <div class="results-section" id="resultsSection" style="display: none;">
+                <h2><i class="fas fa-check-circle"></i> Conversion Complete</h2>
+
+                <div class="result-info">
+                    <div class="result-item">
+                        <span class="label">Input File:</span>
+                        <span class="value" id="resultInputFile"></span>
+                    </div>
+                    <div class="result-item">
+                        <span class="label">Output File:</span>
+                        <span class="value" id="resultOutputFile"></span>
+                    </div>
+                </div>
+
+                <div class="download-actions">
+                    <button type="button" class="download-btn" id="downloadBtn">
+                        <i class="fas fa-download"></i>
+                        Download PGM File
+                    </button>
+
+                    <button type="button" class="new-conversion-btn" id="newConversionBtn">
+                        <i class="fas fa-plus"></i>
+                        Convert Another File
+                    </button>
+                </div>
+            </div>
+
+            <!-- Error Section -->
+            <div class="error-section" id="errorSection" style="display: none;">
+                <h2><i class="fas fa-exclamation-triangle"></i> Conversion Failed</h2>
+                <div class="error-message" id="errorMessage"></div>
+                <button type="button" class="retry-btn" id="retryBtn">
+                    <i class="fas fa-redo"></i>
+                    Try Again
+                </button>
+            </div>
+        </main>
+
+        <!-- Batch Processing Section -->
+        <div class="batch-section">
+            <h2><i class="fas fa-layer-group"></i> Batch Processing</h2>
+            <p class="batch-info">For batch processing multiple files, use the REST API:</p>
+            <div class="api-example">
+                <code>POST /api/jpegls/batch-convert</code>
+                <small>Parameters: inputDirectory, outputDirectory</small>
+            </div>
+        </div>
+
+        <footer class="footer">
+            <p>&copy; 2024 JPEG-LS Converter. Built with Spring Boot.</p>
+            <div class="footer-links">
+                <a href="/api/jpegls/health" target="_blank">
+                    <i class="fas fa-heartbeat"></i> API Health
+                </a>
+            </div>
+        </footer>
+    </div>
+
+    <script th:src="@{/js/converter.js}"></script>
+</body>
+</html>

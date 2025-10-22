@@ -22,11 +22,66 @@ configurations {
 
 repositories {
     mavenCentral()
+
+    // ImageIO-EXT repositories with JPEG-LS support
+    maven {
+        url "https://repo.osgeo.org/repository/release/"
+        // Configure SSL to handle certificate issues
+        allowInsecureProtocol = false
+    }
+
+    // GeoTools repository for additional ImageIO extensions
+    maven {
+        url "https://repo1.maven.org/maven2"
+    }
+
+    // Additional repository for JAI extensions
+    maven {
+        url "https://repository.jboss.org/nexus/content/repositories/thirdparty-releases/"
+    }
+
+    // Maven Central snapshot repository for latest JPEG-LS implementations
+    maven {
+        url "https://oss.sonatype.org/content/repositories/snapshots/"
+    }
 }
 
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
     implementation 'org.apache.httpcomponents.client5:httpclient5'
+    // JPEG-LS and image processing dependencies
+    implementation 'javax.servlet:javax.servlet-api:3.1.0'
+
+    // PRIMARY JPEG-LS SUPPORT - Alternative implementations
+    // Note: ImageIO-EXT has SSL certificate issues, using alternative approach
+
+    // JNR (Java Native Runtime) for potential CharLS bindings
+    implementation 'com.github.jnr:jnr-ffi:2.2.16'
+
+    // JPEG-LS reference implementation port (custom implementation)
+    // Will implement our own JPEG-LS encoder/decoder based on the ITU-T T.87 standard
+
+    // JAI ImageIO core for image processing foundation
+    implementation 'com.github.jai-imageio:jai-imageio-core:1.4.0'
+    implementation 'com.github.jai-imageio:jai-imageio-jpeg2000:1.3.0'
+
+    // ALTERNATIVE JPEG-LS IMPLEMENTATIONS
+    // Apache Commons Imaging with JPEG-LS support
+    implementation 'org.apache.commons:commons-imaging:1.0.0-alpha5'
+
+    // TwelveMonkeys ImageIO for enhanced format support and fallback
+    implementation 'com.twelvemonkeys.imageio:imageio-core:3.10.1'
+    implementation 'com.twelvemonkeys.imageio:imageio-jpeg:3.10.1'
+    implementation 'com.twelvemonkeys.imageio:imageio-metadata:3.10.1'
+    implementation 'com.twelvemonkeys.imageio:imageio-pnm:3.10.1'  // For PGM support
+
+    // Additional ImageIO format support
+    implementation 'com.twelvemonkeys.imageio:imageio-tiff:3.10.1'
+    implementation 'com.twelvemonkeys.imageio:imageio-bmp:3.10.1'
+
+    // JPEG-LS algorithm reference implementation (if available)
+    // Note: May need to create JNI bindings to CharLS C++ library for best performance
     compileOnly 'org.projectlombok:lombok'
     developmentOnly 'org.springframework.boot:spring-boot-devtools'
     annotationProcessor 'org.projectlombok:lombok'
