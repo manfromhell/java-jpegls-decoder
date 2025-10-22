@@ -52,7 +52,12 @@
       "Bash(./gradlew bootJar --quiet)",
       "Bash(java -cp \"build/libs/bootApp-0.0.1-SNAPSHOT.jar\" com.example.bootapp.jpegls.JPEGLSWriter --help)",
       "Bash(./run-console.sh --verbose test-images/test001.pgm test-console-output.jls)",
-      "Bash(./run-console.sh --verbose --batch test-images/)"
+      "Bash(./run-console.sh --verbose --batch test-images/)",
+      "Bash(java -cp \"build/classes/java/main:build/libs/deps/*:.\" com.example.bootapp.jpegls.JPEGLSWriter --help)",
+      "Bash(./run-console.sh --verbose --decode test-console-output.jls test-decoded.pgm)",
+      "Bash(./run-console.sh --verbose --decode --batch test-images/encoded-images/)",
+      "Bash(./run-console.sh --verbose test-images/test006.pgm test006-roundtrip.jls)",
+      "Bash(./run-console.sh --verbose --decode test006-roundtrip.jls test006-decoded.pgm)"
     ],
     "deny": [],
     "ask": []
