@@ -57,7 +57,19 @@
       "Bash(./run-console.sh --verbose --decode test-console-output.jls test-decoded.pgm)",
       "Bash(./run-console.sh --verbose --decode --batch test-images/encoded-images/)",
       "Bash(./run-console.sh --verbose test-images/test006.pgm test006-roundtrip.jls)",
-      "Bash(./run-console.sh --verbose --decode test006-roundtrip.jls test006-decoded.pgm)"
+      "Bash(./run-console.sh --verbose --decode test006-roundtrip.jls test006-decoded.pgm)",
+      "Bash(java -cp \"build/classes/java/main:build/libs/deps/*\" com.example.bootapp.jpegls.JPEGLSWriter --help)",
+      "Bash(java -cp \"build/classes/java/main:build/libs/deps/*\" com.example.bootapp.jpegls.JPEGLSWriter --verbose --parallel test-images/test006.pgm test006-parallel.jls)",
+      "Bash(java -cp \"build/classes/java/main:build/libs/deps/*\" com.example.bootapp.jpegls.JPEGLSWriter --verbose --parallel test-pattern.png test-pattern-parallel.jls)",
+      "Bash(java -cp \"build/classes/java/main:build/libs/deps/*\" com.example.bootapp.jpegls.JPEGLSWriter --verbose --parallel --batch test-images/)",
+      "Bash(java -cp \"build/classes/java/main:build/libs/deps/*\" com.example.bootapp.jpegls.JPEGLSWriter --verbose --parallel --decode --batch test-images/encoded-images/)",
+      "Bash(time java -cp \"build/classes/java/main:build/libs/deps/*\" com.example.bootapp.jpegls.JPEGLSWriter --batch test-images/)",
+      "Bash(/dev/null)",
+      "Bash(time java -cp \"build/classes/java/main:build/libs/deps/*\" com.example.bootapp.jpegls.JPEGLSWriter --parallel --batch test-images/)",
+      "Bash(./run-console.sh --verbose --parallel test-images/test001.pgm test-strip-debug.jls)",
+      "Bash(javac -cp \"build/classes/java/main:build/libs/deps/*\" TestImageType.java)",
+      "Bash(java -cp \".:build/classes/java/main:build/libs/deps/*\" TestImageType)",
+      "Bash(./run-console.sh --verbose --parallel test-images/test001.pgm test-debug-strips.jls)"
     ],
     "deny": [],
     "ask": []

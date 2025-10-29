@@ -16,35 +16,47 @@ import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.awt.Graphics2D;
 
 /**
  * Console application for encoding/decoding between 8-bit grayscale PGM and JPEG-LS (.jls) formats.
+ * Supports parallel processing for improved performance on large images and batch operations.
  *
  * Encoding Usage:
- *   java JPEGLSWriter <input.pgm> <output.jls>
- *   java JPEGLSWriter <input-directory> <output-directory>
- *   java JPEGLSWriter --batch <input-directory>
+ *   java JPEGLSWriter [--parallel] <input.pgm> <output.jls>
+ *   java JPEGLSWriter [--parallel] <input-directory> <output-directory>
+ *   java JPEGLSWriter [--parallel] --batch <input-directory>
  *
  * Decoding Usage:
- *   java JPEGLSWriter --decode <input.jls> <output.pgm>
- *   java JPEGLSWriter --decode <input-directory> <output-directory>
- *   java JPEGLSWriter --decode --batch <input-directory>
+ *   java JPEGLSWriter [--parallel] --decode <input.jls> <output.pgm>
+ *   java JPEGLSWriter [--parallel] --decode <input-directory> <output-directory>
+ *   java JPEGLSWriter [--parallel] --decode --batch <input-directory>
  *
  * Features:
  * - Bidirectional conversion (encode/decode)
- * - Single file conversion
- * - Batch directory processing
+ * - Single file conversion with parallel image processing
+ * - Batch directory processing with parallel file processing
  * - Progress indicators
  * - File size reporting
  * - Compression ratio calculation
+ * - Multi-threaded performance optimization
  */
 public class JPEGLSWriter {
 
     private static final String[] ENCODE_EXTENSIONS = {".pgm", ".pnm", ".png", ".jpg", ".jpeg"};
     private static final String[] DECODE_EXTENSIONS = {".jls", ".jpg", ".jpeg"};
+    private static final int PARALLEL_STRIPS = 3; // Number of parallel processing strips
     private static boolean verbose = false;
     private static boolean decodeMode = false;
+    private static boolean parallelMode = false;
+    private static ExecutorService executorService;
 
     public static void main(String[] args) {
         if (args.length == 0) {
@@ -66,12 +78,24 @@ public class JPEGLSWriter {
                 } else if (args[0].equals("--decode")) {
                     decodeMode = true;
                     args = Arrays.copyOfRange(args, 1, args.length);
+                } else if (args[0].equals("--parallel")) {
+                    parallelMode = true;
+                    args = Arrays.copyOfRange(args, 1, args.length);
                 } else if (args[0].equals("--batch")) {
                     // --batch is handled below
                     break;
                 } else {
                     System.err.println("Unknown option: " + args[0]);
                     System.exit(1);
+                }
+            }
+
+            // Initialize executor service if parallel mode is enabled
+            if (parallelMode) {
+                int threads = Math.max(3, Runtime.getRuntime().availableProcessors());
+                executorService = Executors.newFixedThreadPool(threads);
+                if (verbose) {
+                    System.out.println("Parallel processing enabled with " + threads + " threads");
                 }
             }
 
@@ -109,6 +133,19 @@ public class JPEGLSWriter {
                 e.printStackTrace();
             }
             System.exit(1);
+        } finally {
+            // Cleanup executor service
+            if (executorService != null && !executorService.isShutdown()) {
+                executorService.shutdown();
+                try {
+                    if (!executorService.awaitTermination(60, TimeUnit.SECONDS)) {
+                        executorService.shutdownNow();
+                    }
+                } catch (InterruptedException ie) {
+                    executorService.shutdownNow();
+                    Thread.currentThread().interrupt();
+                }
+            }
         }
     }
 
@@ -117,17 +154,18 @@ public class JPEGLSWriter {
         System.out.println("===========================================");
         System.out.println();
         System.out.println("ENCODING Usage:");
-        System.out.println("  java JPEGLSWriter [--verbose] <input-file.pgm> <output-file.jls>");
-        System.out.println("  java JPEGLSWriter [--verbose] <input-directory> <output-directory>");
-        System.out.println("  java JPEGLSWriter [--verbose] --batch <input-directory>");
+        System.out.println("  java JPEGLSWriter [--verbose] [--parallel] <input-file.pgm> <output-file.jls>");
+        System.out.println("  java JPEGLSWriter [--verbose] [--parallel] <input-directory> <output-directory>");
+        System.out.println("  java JPEGLSWriter [--verbose] [--parallel] --batch <input-directory>");
         System.out.println();
         System.out.println("DECODING Usage:");
-        System.out.println("  java JPEGLSWriter [--verbose] --decode <input-file.jls> <output-file.pgm>");
-        System.out.println("  java JPEGLSWriter [--verbose] --decode <input-directory> <output-directory>");
-        System.out.println("  java JPEGLSWriter [--verbose] --decode --batch <input-directory>");
+        System.out.println("  java JPEGLSWriter [--verbose] [--parallel] --decode <input-file.jls> <output-file.pgm>");
+        System.out.println("  java JPEGLSWriter [--verbose] [--parallel] --decode <input-directory> <output-directory>");
+        System.out.println("  java JPEGLSWriter [--verbose] [--parallel] --decode --batch <input-directory>");
         System.out.println();
         System.out.println("Options:");
         System.out.println("  --verbose    Enable verbose output");
+        System.out.println("  --parallel   Enable parallel processing (splits images into 3 parts, processes files in parallel)");
         System.out.println("  --decode     Switch to decoding mode (JLS → PGM)");
         System.out.println("  --batch      Process directory and save to subdirectory");
         System.out.println("  --help, -h   Show this help message");
@@ -138,11 +176,11 @@ public class JPEGLSWriter {
         System.out.println("Examples:");
         System.out.println("  # Encoding");
         System.out.println("  java JPEGLSWriter image.pgm image.jls");
-        System.out.println("  java JPEGLSWriter --batch test-images/");
+        System.out.println("  java JPEGLSWriter --parallel --batch test-images/");
         System.out.println();
         System.out.println("  # Decoding");
         System.out.println("  java JPEGLSWriter --decode image.jls image.pgm");
-        System.out.println("  java JPEGLSWriter --decode --batch encoded-images/");
+        System.out.println("  java JPEGLSWriter --parallel --decode --batch encoded-images/");
     }
 
     private static void processBatchDirectoryEncode(String inputDir) throws IOException {
@@ -185,60 +223,11 @@ public class JPEGLSWriter {
         System.out.println("Output directory: " + outputDir);
         System.out.println();
 
-        long totalOriginalSize = 0;
-        long totalCompressedSize = 0;
-        int successCount = 0;
-        int errorCount = 0;
-
-        for (int i = 0; i < imageFiles.size(); i++) {
-            Path inputFile = imageFiles.get(i);
-            String baseName = getBaseName(inputFile.getFileName().toString());
-            Path outputFile = outputDir.resolve(baseName + ".jls");
-
-            System.out.printf("[%d/%d] Processing: %s", i + 1, imageFiles.size(), inputFile.getFileName());
-
-            try {
-                long originalSize = Files.size(inputFile);
-                encodeToJpegLS(inputFile, outputFile);
-                long compressedSize = Files.size(outputFile);
-
-                totalOriginalSize += originalSize;
-                totalCompressedSize += compressedSize;
-                successCount++;
-
-                double compressionRatio = (double) originalSize / compressedSize;
-                double spaceSavings = (1.0 - (double) compressedSize / originalSize) * 100;
-
-                System.out.printf(" → %s (%.1fx compression, %.1f%% space saved)%n",
-                    outputFile.getFileName(), compressionRatio, spaceSavings);
-
-                if (verbose) {
-                    System.out.printf("    Original: %,d bytes, Compressed: %,d bytes%n",
-                        originalSize, compressedSize);
-                }
-
-            } catch (Exception e) {
-                errorCount++;
-                System.out.printf(" → ERROR: %s%n", e.getMessage());
-                if (verbose) {
-                    e.printStackTrace();
-                }
-            }
-        }
-
-        // Print summary
-        System.out.println();
-        System.out.println("=== Processing Complete ===");
-        System.out.printf("Successfully processed: %d files%n", successCount);
-        System.out.printf("Errors: %d files%n", errorCount);
-
-        if (totalOriginalSize > 0) {
-            double overallRatio = (double) totalOriginalSize / totalCompressedSize;
-            double overallSavings = (1.0 - (double) totalCompressedSize / totalOriginalSize) * 100;
-            System.out.printf("Total original size: %,d bytes%n", totalOriginalSize);
-            System.out.printf("Total compressed size: %,d bytes%n", totalCompressedSize);
-            System.out.printf("Overall compression ratio: %.2fx%n", overallRatio);
-            System.out.printf("Overall space savings: %.1f%%%n", overallSavings);
+        // Use parallel processing if enabled, otherwise use sequential with detailed stats
+        if (parallelMode && executorService != null) {
+            processFilesInParallel(imageFiles, outputDir, false);
+        } else {
+            processFilesWithDetailedStats(imageFiles, outputDir, false);
         }
     }
 
@@ -282,10 +271,16 @@ public class JPEGLSWriter {
 
         // Ensure we're working with grayscale images for optimal JPEG-LS compression
         if (image.getType() != BufferedImage.TYPE_BYTE_GRAY) {
-            if (verbose) {
+            if (verbose && !parallelMode) {
                 System.out.println("    Converting to grayscale for optimal JPEG-LS compression");
             }
-            image = convertToGrayscale(image);
+            image = parallelMode ? convertToGrayscaleParallel(image) : convertToGrayscale(image);
+        } else if (parallelMode && verbose) {
+            // For debugging: demonstrate strip processing even on grayscale images
+            System.out.println("    Image is already grayscale, demonstrating strip processing...");
+            List<BufferedImage> strips = splitImageIntoStrips(image);
+            image = combineStripsIntoImage(strips);
+            System.out.println("    Strip processing demonstration complete");
         }
 
         // Get JPEG-LS writer
@@ -418,60 +413,11 @@ public class JPEGLSWriter {
         System.out.println("Output directory: " + outputDir);
         System.out.println();
 
-        long totalOriginalSize = 0;
-        long totalDecodedSize = 0;
-        int successCount = 0;
-        int errorCount = 0;
-
-        for (int i = 0; i < imageFiles.size(); i++) {
-            Path inputFile = imageFiles.get(i);
-            String baseName = getBaseName(inputFile.getFileName().toString());
-            Path outputFile = outputDir.resolve(baseName + ".pgm");
-
-            System.out.printf("[%d/%d] Processing: %s", i + 1, imageFiles.size(), inputFile.getFileName());
-
-            try {
-                long originalSize = Files.size(inputFile);
-                decodeFromJpegLS(inputFile, outputFile);
-                long decodedSize = Files.size(outputFile);
-
-                totalOriginalSize += originalSize;
-                totalDecodedSize += decodedSize;
-                successCount++;
-
-                double expansionRatio = (double) decodedSize / originalSize;
-                double sizeIncrease = ((double) decodedSize / originalSize - 1.0) * 100;
-
-                System.out.printf(" → %s (%.1fx expansion, +%.1f%% size)%n",
-                    outputFile.getFileName(), expansionRatio, sizeIncrease);
-
-                if (verbose) {
-                    System.out.printf("    Compressed: %,d bytes, Decoded: %,d bytes%n",
-                        originalSize, decodedSize);
-                }
-
-            } catch (Exception e) {
-                errorCount++;
-                System.out.printf(" → ERROR: %s%n", e.getMessage());
-                if (verbose) {
-                    e.printStackTrace();
-                }
-            }
-        }
-
-        // Print summary
-        System.out.println();
-        System.out.println("=== Decoding Complete ===");
-        System.out.printf("Successfully processed: %d files%n", successCount);
-        System.out.printf("Errors: %d files%n", errorCount);
-
-        if (totalOriginalSize > 0) {
-            double overallRatio = (double) totalDecodedSize / totalOriginalSize;
-            double overallIncrease = ((double) totalDecodedSize / totalOriginalSize - 1.0) * 100;
-            System.out.printf("Total compressed size: %,d bytes%n", totalOriginalSize);
-            System.out.printf("Total decoded size: %,d bytes%n", totalDecodedSize);
-            System.out.printf("Overall expansion ratio: %.2fx%n", overallRatio);
-            System.out.printf("Overall size increase: %.1f%%%n", overallIncrease);
+        // Use parallel processing if enabled, otherwise use sequential with detailed stats
+        if (parallelMode && executorService != null) {
+            processFilesInParallel(imageFiles, outputDir, true);
+        } else {
+            processFilesWithDetailedStats(imageFiles, outputDir, true);
         }
     }
 
@@ -515,10 +461,10 @@ public class JPEGLSWriter {
 
         // Ensure we're working with grayscale images
         if (image.getType() != BufferedImage.TYPE_BYTE_GRAY) {
-            if (verbose) {
+            if (verbose && !parallelMode) {
                 System.out.println("    Converting to grayscale");
             }
-            image = convertToGrayscale(image);
+            image = parallelMode ? convertToGrayscaleParallel(image) : convertToGrayscale(image);
         }
 
         // Write as PGM format
@@ -573,6 +519,269 @@ public class JPEGLSWriter {
 
             if (verbose) {
                 System.out.println("    Wrote custom PGM format: " + width + "x" + height);
+            }
+        }
+    }
+
+    // ===== PARALLEL PROCESSING METHODS =====
+
+    /**
+     * Split a BufferedImage into horizontal strips for parallel processing
+     */
+    private static List<BufferedImage> splitImageIntoStrips(BufferedImage image) {
+        int width = image.getWidth();
+        int height = image.getHeight();
+        int stripHeight = height / PARALLEL_STRIPS;
+        List<BufferedImage> strips = new java.util.ArrayList<>();
+
+        for (int i = 0; i < PARALLEL_STRIPS; i++) {
+            int startY = i * stripHeight;
+            int endY = (i == PARALLEL_STRIPS - 1) ? height : (i + 1) * stripHeight;
+            int actualHeight = endY - startY;
+
+            BufferedImage strip = new BufferedImage(width, actualHeight, image.getType());
+            Graphics2D g2d = strip.createGraphics();
+            g2d.drawImage(image, 0, 0, width, actualHeight, 0, startY, width, endY, null);
+            g2d.dispose();
+
+            strips.add(strip);
+
+            if (verbose) {
+                System.out.println("    Created strip " + (i + 1) + ": " + width + "x" + actualHeight +
+                                 " (rows " + startY + "-" + (endY - 1) + ")");
+            }
+        }
+
+        return strips;
+    }
+
+    /**
+     * Combine horizontal strips back into a single image
+     */
+    private static BufferedImage combineStripsIntoImage(List<BufferedImage> strips) {
+        if (strips.isEmpty()) {
+            throw new IllegalArgumentException("No strips provided");
+        }
+
+        int width = strips.get(0).getWidth();
+        int totalHeight = strips.stream().mapToInt(BufferedImage::getHeight).sum();
+        int imageType = strips.get(0).getType();
+
+        BufferedImage combinedImage = new BufferedImage(width, totalHeight, imageType);
+        Graphics2D g2d = combinedImage.createGraphics();
+
+        int currentY = 0;
+        for (int i = 0; i < strips.size(); i++) {
+            BufferedImage strip = strips.get(i);
+            g2d.drawImage(strip, 0, currentY, null);
+            currentY += strip.getHeight();
+
+            if (verbose) {
+                System.out.println("    Combined strip " + (i + 1) + " at Y=" + (currentY - strip.getHeight()));
+            }
+        }
+
+        g2d.dispose();
+        return combinedImage;
+    }
+
+    /**
+     * Convert image to grayscale using parallel processing
+     */
+    private static BufferedImage convertToGrayscaleParallel(BufferedImage original) {
+        if (!parallelMode || executorService == null) {
+            return convertToGrayscale(original);
+        }
+
+        if (verbose) {
+            System.out.println("    Converting to grayscale using parallel processing");
+        }
+
+        List<BufferedImage> strips = splitImageIntoStrips(original);
+        List<CompletableFuture<BufferedImage>> futures = new java.util.ArrayList<>();
+
+        for (BufferedImage strip : strips) {
+            CompletableFuture<BufferedImage> future = CompletableFuture.supplyAsync(() -> {
+                BufferedImage grayscaleStrip = new BufferedImage(
+                    strip.getWidth(), strip.getHeight(), BufferedImage.TYPE_BYTE_GRAY);
+                grayscaleStrip.getGraphics().drawImage(strip, 0, 0, null);
+                return grayscaleStrip;
+            }, executorService);
+            futures.add(future);
+        }
+
+        // Wait for all strips to complete and collect results
+        List<BufferedImage> processedStrips = futures.stream()
+                .map(CompletableFuture::join)
+                .collect(Collectors.toList());
+
+        return combineStripsIntoImage(processedStrips);
+    }
+
+    /**
+     * Process multiple files in parallel for batch operations
+     */
+    private static void processFilesInParallel(List<Path> files, Path outputDir, boolean isDecoding) {
+        if (!parallelMode || executorService == null) {
+            // Fall back to sequential processing
+            processFilesSequentially(files, outputDir, isDecoding);
+            return;
+        }
+
+        if (verbose) {
+            System.out.println("Processing " + files.size() + " files in parallel");
+        }
+
+        List<CompletableFuture<Void>> futures = new java.util.ArrayList<>();
+        final Object progressLock = new Object();
+        final int[] completedCount = {0};
+        final int[] errorCount = {0};
+
+        for (Path inputFile : files) {
+            String baseName = getBaseName(inputFile.getFileName().toString());
+            String outputExtension = isDecoding ? ".pgm" : ".jls";
+            Path outputFile = outputDir.resolve(baseName + outputExtension);
+
+            CompletableFuture<Void> future = CompletableFuture.runAsync(() -> {
+                try {
+                    if (isDecoding) {
+                        decodeFromJpegLS(inputFile, outputFile);
+                    } else {
+                        encodeToJpegLS(inputFile, outputFile);
+                    }
+
+                    synchronized (progressLock) {
+                        completedCount[0]++;
+                        System.out.printf("\r[%d/%d] Completed: %s",
+                            completedCount[0], files.size(), inputFile.getFileName());
+                    }
+                } catch (Exception e) {
+                    synchronized (progressLock) {
+                        errorCount[0]++;
+                        System.out.printf("\r[ERROR] Failed: %s - %s%n",
+                            inputFile.getFileName(), e.getMessage());
+                    }
+                }
+            }, executorService);
+
+            futures.add(future);
+        }
+
+        // Wait for all files to complete
+        CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+
+        System.out.println(); // New line after progress updates
+        System.out.printf("Parallel processing complete: %d successful, %d errors%n",
+            completedCount[0], errorCount[0]);
+    }
+
+    /**
+     * Sequential processing with detailed statistics and progress reporting
+     */
+    private static void processFilesWithDetailedStats(List<Path> files, Path outputDir, boolean isDecoding) {
+        long totalOriginalSize = 0;
+        long totalProcessedSize = 0;
+        int successCount = 0;
+        int errorCount = 0;
+
+        for (int i = 0; i < files.size(); i++) {
+            Path inputFile = files.get(i);
+            String baseName = getBaseName(inputFile.getFileName().toString());
+            String outputExtension = isDecoding ? ".pgm" : ".jls";
+            Path outputFile = outputDir.resolve(baseName + outputExtension);
+
+            System.out.printf("[%d/%d] Processing: %s", i + 1, files.size(), inputFile.getFileName());
+
+            try {
+                long originalSize = Files.size(inputFile);
+
+                if (isDecoding) {
+                    decodeFromJpegLS(inputFile, outputFile);
+                } else {
+                    encodeToJpegLS(inputFile, outputFile);
+                }
+
+                long processedSize = Files.size(outputFile);
+
+                totalOriginalSize += originalSize;
+                totalProcessedSize += processedSize;
+                successCount++;
+
+                double ratio = (double) (isDecoding ? processedSize : originalSize) / (isDecoding ? originalSize : processedSize);
+                double savings = isDecoding ?
+                    ((double) processedSize / originalSize - 1.0) * 100 :
+                    (1.0 - (double) processedSize / originalSize) * 100;
+
+                String operation = isDecoding ? "expansion" : "compression";
+                String savingsLabel = isDecoding ? "size increase" : "space saved";
+
+                System.out.printf(" → %s (%.1fx %s, %.1f%% %s)%n",
+                    outputFile.getFileName(), ratio, operation, Math.abs(savings), savingsLabel);
+
+                if (verbose) {
+                    String inputLabel = isDecoding ? "Compressed" : "Original";
+                    String outputLabel = isDecoding ? "Decoded" : "Compressed";
+                    System.out.printf("    %s: %,d bytes, %s: %,d bytes%n",
+                        inputLabel, originalSize, outputLabel, processedSize);
+                }
+
+            } catch (Exception e) {
+                errorCount++;
+                System.out.printf(" → ERROR: %s%n", e.getMessage());
+                if (verbose) {
+                    e.printStackTrace();
+                }
+            }
+        }
+
+        // Print summary
+        System.out.println();
+        String operationName = isDecoding ? "Decoding" : "Processing";
+        System.out.println("=== " + operationName + " Complete ===");
+        System.out.printf("Successfully processed: %d files%n", successCount);
+        System.out.printf("Errors: %d files%n", errorCount);
+
+        if (totalOriginalSize > 0) {
+            double overallRatio = (double) (isDecoding ? totalProcessedSize : totalOriginalSize) /
+                                           (isDecoding ? totalOriginalSize : totalProcessedSize);
+            double overallSavings = isDecoding ?
+                ((double) totalProcessedSize / totalOriginalSize - 1.0) * 100 :
+                (1.0 - (double) totalProcessedSize / totalOriginalSize) * 100;
+
+            String inputLabel = isDecoding ? "compressed" : "original";
+            String outputLabel = isDecoding ? "decoded" : "compressed";
+            String operation = isDecoding ? "expansion ratio" : "compression ratio";
+            String savingsLabel = isDecoding ? "size increase" : "space savings";
+
+            System.out.printf("Total %s size: %,d bytes%n", inputLabel, totalOriginalSize);
+            System.out.printf("Total %s size: %,d bytes%n", outputLabel, totalProcessedSize);
+            System.out.printf("Overall %s: %.2fx%n", operation, overallRatio);
+            System.out.printf("Overall %s: %.1f%%%n", savingsLabel, Math.abs(overallSavings));
+        }
+    }
+
+    /**
+     * Fallback sequential processing for files (simple version)
+     */
+    private static void processFilesSequentially(List<Path> files, Path outputDir, boolean isDecoding) {
+        for (int i = 0; i < files.size(); i++) {
+            try {
+                Path inputFile = files.get(i);
+                String baseName = getBaseName(inputFile.getFileName().toString());
+                String outputExtension = isDecoding ? ".pgm" : ".jls";
+                Path outputFile = outputDir.resolve(baseName + outputExtension);
+
+                System.out.printf("[%d/%d] Processing: %s", i + 1, files.size(), inputFile.getFileName());
+
+                if (isDecoding) {
+                    decodeFromJpegLS(inputFile, outputFile);
+                } else {
+                    encodeToJpegLS(inputFile, outputFile);
+                }
+
+                System.out.printf(" → %s%n", outputFile.getFileName());
+            } catch (Exception e) {
+                System.out.printf(" → ERROR: %s%n", e.getMessage());
             }
         }
     }
